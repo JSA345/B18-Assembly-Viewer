@@ -2,88 +2,210 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D Assembly Viewer</title>
-  <link rel="stylesheet" href="./style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Assembly Assist | 3D Viewer</title>
+
+    <link rel="stylesheet" href="./style.css">
+
+    <!-- Excel File Reader -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
+
 <body>
 
-  <header class="header">
-    <div class="brand">ASSEMBLY<span>ASSIST</span></div>
-    <div class="model-name">3D Cabinet Viewer</div>
-  </header>
-
-  <main class="layout">
-
-    <section class="viewer-section">
-
-      <div id="viewer">
-        <div id="loading">
-          Select a 3D model to begin
+    <!-- HEADER -->
+    <header class="header">
+        <div class="brand">
+            <h2>Assembly Assist</h2>
+            <span>3D Interactive Assembly Viewer</span>
         </div>
-      </div>
 
-      <div class="toolbar">
-        <button id="frontView">Front</button>
-        <button id="sideView">Side</button>
-        <button id="topView">Top</button>
-        <button id="isoView">Isometric</button>
-        <button id="fullscreen">Fullscreen</button>
-      </div>
+        <div class="header-status">
+            <span id="modelStatus">No model loaded</span>
+        </div>
+    </header>
 
-    </section>
 
-    <aside class="panel">
+    <!-- MAIN LAYOUT -->
+    <main class="layout">
 
-      <h2>Assembly Controls</h2>
+        <!-- 3D VIEWER -->
+        <section class="viewer-section">
 
-      <label class="upload-label" for="modelFile">
-        Select GLB / GLTF Model
-      </label>
-      <input type="file" id="modelFile"
-        accept=".glb,.gltf,.bin">
+            <div id="viewer">
 
-      <div id="modelStatus">
-        No model loaded
-      </div>
+                <div id="loading">
+                    <p>Loading 3D Model...</p>
+                </div>
 
-      <hr>
+            </div>
 
-      <h3>Animation Library</h3>
 
-      <select id="animationList" disabled>
-        <option>Select Animation</option>
-      </select>
+            <!-- CAMERA TOOLBAR -->
+            <div class="toolbar">
 
-      <div class="playback">
-        <button id="play">Play</button>
-        <button id="pause">Pause</button>
-        <button id="restart">Restart</button>
-      </div>
+                <button id="frontView" type="button">
+                    Front
+                </button>
 
-      <input type="range" id="timeline"
-        min="0" max="1000" value="0" disabled>
+                <button id="sideView" type="button">
+                    Side
+                </button>
 
-      <div id="timeLabel">0.00 / 0.00 sec</div>
+                <button id="topView" type="button">
+                    Top
+                </button>
 
-      <hr>
+                <button id="isoView" type="button">
+                    Isometric
+                </button>
 
-      <div class="info">
-        <p>Model: <span id="modelInfo">Waiting</span></p>
-        <p>Animations: <span id="clipInfo">0</span></p>
-      </div>
+                <button id="fullscreen" type="button">
+                    Fullscreen
+                </button>
 
-    </aside>
+            </div>
 
-  </main>
+        </section>
 
-  <footer>
-    Reusable 3D Assembly Viewer
-  </footer>
 
-  <script type="module" src="./main.js"></script>
+        <!-- CONTROL PANEL -->
+        <aside class="panel">
+
+            <h2>Model Setup</h2>
+
+            <!-- GLB MODEL UPLOAD -->
+            <div class="upload-group">
+
+                <label for="modelFile">
+                    3D Model File
+                </label>
+
+                <input
+                    type="file"
+                    id="modelFile"
+                    accept=".glb,.gltf"
+                />
+
+                <p id="modelInfo">
+                    Select your GLB model
+                </p>
+
+            </div>
+
+
+            <!-- EXCEL SEQUENCE UPLOAD -->
+            <div class="upload-group">
+
+                <label for="excelFile">
+                    Assembly Sequence (Excel)
+                </label>
+
+                <input
+                    type="file"
+                    id="excelFile"
+                    accept=".xlsx,.xls"
+                />
+
+                <p id="excelStatus">
+                    No Excel file selected
+                </p>
+
+            </div>
+
+
+            <hr>
+
+
+            <!-- ASSEMBLY STEP CONTROLS -->
+            <div class="assembly-controls">
+
+                <h2>Assembly Instructions</h2>
+
+                <h3 id="stepTitle">
+                    Step 0 / 0
+                </h3>
+
+                <p id="stepAnimation">
+                    Waiting for assembly sequence...
+                </p>
+
+                <p id="stepCamera">
+                    Camera: -
+                </p>
+
+
+                <!-- PROGRESS BAR -->
+                <div class="progress-container">
+
+                    <div
+                        id="stepProgress"
+                        class="progress-bar">
+                    </div>
+
+                </div>
+
+
+                <!-- PREVIOUS / NEXT -->
+                <div class="step-buttons">
+
+                    <button
+                        id="previousStep"
+                        type="button"
+                        disabled>
+                        Previous
+                    </button>
+
+                    <button
+                        id="nextStep"
+                        type="button"
+                        disabled>
+                        Next
+                    </button>
+
+                </div>
+
+
+                <!-- REPLAY -->
+                <button
+                    id="replayStep"
+                    type="button"
+                    disabled>
+                    Replay Current Step
+                </button>
+
+            </div>
+
+
+            <hr>
+
+
+            <!-- CLIP INFORMATION -->
+            <div class="clip-info">
+
+                <h3>Step Information</h3>
+
+                <p id="clipInfo">
+                    Load a model and Excel sequence to begin.
+                </p>
+
+            </div>
+
+        </aside>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <p>Assembly Assist | Interactive 3D Experience</p>
+    </footer>
+
+
+    <!-- MAIN JAVASCRIPT -->
+    <script type="module" src="./main.js"></script>
 
 </body>
 </html>
-
