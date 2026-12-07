@@ -1,7 +1,10 @@
-
 import * as THREE from "https://esm.sh/three@0.180.0";
+
 import { GLTFLoader } from "https://esm.sh/three@0.180.0/examples/jsm/loaders/GLTFLoader.js";
+
 import { OrbitControls } from "https://esm.sh/three@0.180.0/examples/jsm/controls/OrbitControls.js";
+
+import { DRACOLoader } from "https://esm.sh/three@0.180.0/examples/jsm/loaders/DRACOLoader.js";
 
 // =====================================================
 // ASSEMBLY ASSIST - 3D ENGINE
@@ -128,7 +131,16 @@ function initializeViewer() {
 
     controls.target.set(0, 0, 0);
 
-    loader = new GLTFLoader();
+   loader = new GLTFLoader();
+
+// Draco Compression Support
+const dracoLoader = new DRACOLoader();
+
+dracoLoader.setDecoderPath(
+    "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
+);
+
+loader.setDRACOLoader(dracoLoader);
 
     // Animation loop
     animate();
