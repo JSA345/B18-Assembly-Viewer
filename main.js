@@ -43,7 +43,7 @@ let loader;
 let model = null;
 let mixer = null;
 let activeAction = null;
-
+let stepActions = [];
 let assemblySteps = [];
 let currentStepIndex = -1;
 
@@ -384,8 +384,9 @@ function findAnimation(name) {
     });
 }
 
+
 // =====================================================
-// START ASSEMBLY STEP
+// START ASSEMBLY STEP - CUMULATIVE ANIMATION
 // =====================================================
 
 function startStep(index) {
@@ -394,16 +395,25 @@ function startStep(index) {
         return;
     }
 
+    const previousStepIndex = currentStepIndex;
+
+    // If moving backward, remove animations after selected step
+    if (index < previousStepIndex) {
+
+        for (let i = index + 1; i < stepActions.length; i++) {
+
+            if (stepActions[i]) {
+                stepActions[i].stop();
+                stepActions[i] = null;
+            }
+        }
+    }
+
     currentStepIndex = index;
 
     const step = assemblySteps[index];
 
     isStepFinished = false;
-
-    // Stop previous animation
-    mixer.stopAllAction();
-
-    activeAction = null;
 
     // Camera target
     moveCameraToTarget(step.cameraTarget);
@@ -420,7 +430,6 @@ function startStep(index) {
             "Animation not found in GLB: " +
             step.animationName;
 
-        // Allow user to continue
         isStepFinished = true;
 
         updateButtons();
@@ -428,9 +437,16 @@ function startStep(index) {
         return;
     }
 
-    // Create animation action
-    activeAction = mixer.clipAction(clip);
+    // Get or create a separate action for this step
+    if (!stepActions[index]) {
 
+        stepActions[index] =
+            mixer.clipAction(clip.clone());
+    }
+
+    activeAction = stepActions[index];
+
+    // Replay only the current animation
     activeAction.reset();
 
     activeAction.setLoop(
