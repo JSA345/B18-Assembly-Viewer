@@ -1,1 +1,245 @@
 
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #17191e;
+  color: #f5f5f5;
+  min-height: 100vh;
+}
+
+/* HEADER */
+
+.header {
+  height: 70px;
+  padding: 0 28px;
+  background: #22252b;
+  border-bottom: 1px solid #363a42;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.brand span {
+  color: #c69b5a;
+  margin-left: 5px;
+}
+
+.model-name {
+  color: #aaa;
+  font-size: 13px;
+}
+
+/* MAIN LAYOUT */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  min-height: calc(100vh - 115px);
+}
+
+/* 3D VIEWER */
+
+.viewer-section {
+  min-width: 0;
+  padding: 20px;
+}
+
+#viewer {
+  height: calc(100vh - 190px);
+  min-height: 400px;
+  position: relative;
+  background: #252a32;
+  border: 1px solid #3a3e46;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #aaa;
+  pointer-events: none;
+  font-size: 14px;
+}
+
+/* VIEWER TOOLBAR */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+button {
+  background: #343941;
+  color: #fff;
+  border: 1px solid #50555e;
+  border-radius: 5px;
+  padding: 10px 15px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #c69b5a;
+  color: #17191e;
+  border-color: #c69b5a;
+}
+
+/* RIGHT PANEL */
+
+.panel {
+  background: #22252b;
+  border-left: 1px solid #363a42;
+  padding: 25px 20px;
+}
+
+.panel h2 {
+  font-size: 19px;
+  margin-bottom: 25px;
+}
+
+.panel h3 {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #ddd;
+}
+
+.upload-label {
+  display: block;
+  padding: 12px;
+  text-align: center;
+  background: #343941;
+  border: 1px dashed #777;
+  border-radius: 5px;
+  color: #ddd;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#modelFile {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  color: #bbb;
+  font-size: 11px;
+}
+
+#modelStatus {
+  margin: 15px 0;
+  color: #c69b5a;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ANIMATION CONTROLS */
+
+.panel select {
+  width: 100%;
+  padding: 11px;
+  background: #343941;
+  color: white;
+  border: 1px solid #50555e;
+  border-radius: 5px;
+  margin-bottom: 15px;
+}
+
+.playback {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 18px;
+}
+
+.playback button {
+  flex: 1;
+  padding: 10px 5px;
+}
+
+#timeline {
+  width: 100%;
+  accent-color: #c69b5a;
+  cursor: pointer;
+}
+
+#timeLabel {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 8px;
+  text-align: right;
+}
+
+.panel hr {
+  border: 0;
+  border-top: 1px solid #3c4048;
+  margin: 22px 0;
+}
+
+.info p {
+  color: #aaa;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.info span {
+  color: #c69b5a;
+}
+
+/* FOOTER */
+
+footer {
+  padding: 15px;
+  text-align: center;
+  background: #22252b;
+  color: #777;
+  font-size: 11px;
+  border-top: 1px solid #363a42;
+}
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 800px) {
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  #viewer {
+    height: 55vh;
+    min-height: 350px;
+  }
+
+  .panel {
+    border-left: none;
+    border-top: 1px solid #363a42;
+  }
+
+  .header {
+    padding: 0 15px;
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+}
+
