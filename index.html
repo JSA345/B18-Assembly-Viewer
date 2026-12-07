@@ -1,1 +1,89 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Assembly Viewer</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="brand">ASSEMBLY<span>ASSIST</span></div>
+    <div class="model-name">3D Cabinet Viewer</div>
+  </header>
+
+  <main class="layout">
+
+    <section class="viewer-section">
+
+      <div id="viewer">
+        <div id="loading">
+          Select a 3D model to begin
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="frontView">Front</button>
+        <button id="sideView">Side</button>
+        <button id="topView">Top</button>
+        <button id="isoView">Isometric</button>
+        <button id="fullscreen">Fullscreen</button>
+      </div>
+
+    </section>
+
+    <aside class="panel">
+
+      <h2>Assembly Controls</h2>
+
+      <label class="upload-label" for="modelFile">
+        Select GLB / GLTF Model
+      </label>
+      <input type="file" id="modelFile"
+        accept=".glb,.gltf,.bin">
+
+      <div id="modelStatus">
+        No model loaded
+      </div>
+
+      <hr>
+
+      <h3>Animation Library</h3>
+
+      <select id="animationList" disabled>
+        <option>Select Animation</option>
+      </select>
+
+      <div class="playback">
+        <button id="play">Play</button>
+        <button id="pause">Pause</button>
+        <button id="restart">Restart</button>
+      </div>
+
+      <input type="range" id="timeline"
+        min="0" max="1000" value="0" disabled>
+
+      <div id="timeLabel">0.00 / 0.00 sec</div>
+
+      <hr>
+
+      <div class="info">
+        <p>Model: <span id="modelInfo">Waiting</span></p>
+        <p>Animations: <span id="clipInfo">0</span></p>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <footer>
+    Reusable 3D Assembly Viewer
+  </footer>
+
+  <script type="module" src="./main.js"></script>
+
+</body>
+</html>
+
