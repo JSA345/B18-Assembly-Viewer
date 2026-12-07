@@ -1,18 +1,13 @@
 
 import * as THREE from "three";
-
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-
 
 // =====================================================
 // ASSEMBLY ASSIST - 3D ENGINE
 // =====================================================
 
-// HTML Elements
 const viewer = document.getElementById("viewer");
 const loading = document.getElementById("loading");
 
@@ -33,7 +28,10 @@ const previousButton = document.getElementById("previousStep");
 const nextButton = document.getElementById("nextStep");
 const replayButton = document.getElementById("replayStep");
 
-// Three.js variables
+// =====================================================
+// THREE.JS VARIABLES
+// =====================================================
+
 let scene;
 let camera;
 let renderer;
@@ -43,14 +41,21 @@ let loader;
 let model = null;
 let mixer = null;
 let activeAction = null;
-let stepActions = [];
-let assemblySteps = [];
-let currentStepIndex = -1;
 
+let assemblySteps = [];
+let modelAnimations = [];
+
+let currentStepIndex = -1;
 let isStepFinished = false;
 let sequenceStarted = false;
 
-let modelAnimations = [];
+// Cumulative assembly state
+let initialSnapshot = null;
+let protectedSnapshot = null;
+let stepSnapshots = [];
+
+let activeTrackObjectUUIDs = new Set();
+
 let modelBounds = new THREE.Box3();
 let modelCenter = new THREE.Vector3();
 let modelSize = new THREE.Vector3();
@@ -58,7 +63,7 @@ let modelSize = new THREE.Vector3();
 const clock = new THREE.Clock();
 
 // =====================================================
-// INITIALIZE 3D VIEWER
+// INITIALIZE VIEWER
 // =====================================================
 
 function initializeViewer() {
@@ -94,13 +99,13 @@ function initializeViewer() {
     viewer.appendChild(renderer.domElement);
 
     // Lighting
-    const ambientLight = new THREE.HemisphereLight(
-        0xffffff,
-        0x666666,
-        2
+    scene.add(
+        new THREE.HemisphereLight(
+            0xffffff,
+            0x666666,
+            2
+        )
     );
-
-    scene.add(ambientLight);
 
     const mainLight = new THREE.DirectionalLight(
         0xffffff,
@@ -126,29 +131,25 @@ function initializeViewer() {
 
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-
     controls.enablePan = true;
     controls.enableZoom = true;
     controls.enableRotate = true;
 
     controls.target.set(0, 0, 0);
 
-   loader = new GLTFLoader();
-
-// Draco Compression Support
+    // GLB Loader + Draco
     loader = new GLTFLoader();
-const dracoLoader = new DRACOLoader();
 
-dracoLoader.setDecoderPath(
-    "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
-);
+    const dracoLoader = new DRACOLoader();
 
-loader.setDRACOLoader(dracoLoader);
+    dracoLoader.setDecoderPath(
+        "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
+    );
 
-    // Animation loop
+    loader.setDRACOLoader(dracoLoader);
+
     animate();
 
-    // Responsive viewer
     window.addEventListener("resize", resizeViewer);
 }
 
@@ -159,12 +160,124 @@ function resizeViewer() {
     const width = viewer.clientWidth;
     const height = viewer.clientHeight;
 
-    if (width === 0 || height === 0) return;
+    if (!width || !height) return;
 
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
 
     renderer.setSize(width, height);
+}
+
+// =====================================================
+// CAPTURE MODEL STATE
+// =====================================================
+
+function captureModelState() {
+
+    const snapshot = new Map();
+
+    if (!model) return snapshot;
+
+    model.traverse((object) => {
+
+        snapshot.set(object.uuid, {
+
+            position: object.position.clone(),
+
+            quaternion: object.quaternion.clone(),
+
+            scale: object.scale.clone(),
+
+            visible: object.visible,
+
+            morphTargetInfluences:
+                object.morphTargetInfluences
+                    ? [...object.morphTargetInfluences]
+                    : null
+
+        });
+
+    });
+
+    return snapshot;
+}
+
+// =====================================================
+// RESTORE MODEL STATE
+// =====================================================
+
+function restoreModelState(snapshot, excludedUUIDs = new Set()) {
+
+    if (!model || !snapshot) return;
+
+    model.traverse((object) => {
+
+        if (excludedUUIDs.has(object.uuid)) return;
+
+        const state = snapshot.get(object.uuid);
+
+        if (!state) return;
+
+        object.position.copy(state.position);
+        object.quaternion.copy(state.quaternion);
+        object.scale.copy(state.scale);
+        object.visible = state.visible;
+
+        if (
+            state.morphTargetInfluences &&
+            object.morphTargetInfluences
+        ) {
+
+            object.morphTargetInfluences =
+                [...state.morphTargetInfluences];
+
+        }
+
+    });
+
+}
+
+// =====================================================
+// FIND OBJECTS ANIMATED BY CURRENT CLIP
+// =====================================================
+
+function getAnimatedObjectUUIDs(clip) {
+
+    const objectUUIDs = new Set();
+
+    if (!clip || !model) return objectUUIDs;
+
+    clip.tracks.forEach((track) => {
+
+        try {
+
+            const parsed =
+                THREE.PropertyBinding.parseTrackName(track.name);
+
+            const objectName = parsed.nodeName;
+
+            const targetObject = objectName
+                ? model.getObjectByName(objectName)
+                : model;
+
+            if (targetObject) {
+
+                objectUUIDs.add(targetObject.uuid);
+
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "Unable to identify animation track:",
+                track.name
+            );
+
+        }
+
+    });
+
+    return objectUUIDs;
 }
 
 // =====================================================
@@ -178,8 +291,10 @@ modelFile.addEventListener("change", async (event) => {
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith(".glb")) {
+
         modelStatus.textContent =
             "Please select a single-file GLB model.";
+
         return;
     }
 
@@ -195,7 +310,6 @@ modelFile.addEventListener("change", async (event) => {
             "",
             (gltf) => {
 
-                // Remove previous model
                 if (model) {
                     scene.remove(model);
                 }
@@ -205,8 +319,6 @@ modelFile.addEventListener("change", async (event) => {
                     mixer = null;
                 }
 
-                activeAction = null;
-
                 model = gltf.scene;
 
                 scene.add(model);
@@ -215,30 +327,45 @@ modelFile.addEventListener("change", async (event) => {
 
                 mixer = new THREE.AnimationMixer(model);
 
+                // Reset cumulative states
+                activeAction = null;
+                activeTrackObjectUUIDs.clear();
+
+                initialSnapshot = null;
+                protectedSnapshot = null;
+                stepSnapshots = [];
+
+                currentStepIndex = -1;
+                isStepFinished = false;
+                sequenceStarted = false;
+
                 // Model bounds
                 modelBounds.setFromObject(model);
 
                 modelBounds.getCenter(modelCenter);
                 modelBounds.getSize(modelSize);
 
-                // Initial camera
                 controls.target.copy(modelCenter);
 
                 fitCamera();
 
-                // Model information
+                // Save original model state
+                initialSnapshot = captureModelState();
+
+                protectedSnapshot = initialSnapshot;
+
                 modelInfo.textContent =
                     file.name + " | " +
                     modelAnimations.length +
                     " animation clips";
 
-                modelStatus.textContent = "Model loaded successfully";
+                modelStatus.textContent =
+                    "Model loaded successfully";
 
                 loading.style.display = "none";
 
                 updateClipInfo();
 
-                // Start sequence if Excel is ready
                 startSequenceIfReady();
 
             },
@@ -250,6 +377,7 @@ modelFile.addEventListener("change", async (event) => {
 
                 modelStatus.textContent =
                     "Unable to load GLB model.";
+
             }
         );
 
@@ -261,11 +389,13 @@ modelFile.addEventListener("change", async (event) => {
 
         modelStatus.textContent =
             "Model loading failed.";
+
     }
+
 });
 
 // =====================================================
-// LOAD EXCEL ASSEMBLY SEQUENCE
+// LOAD EXCEL SEQUENCE
 // =====================================================
 
 excelFile.addEventListener("change", async (event) => {
@@ -291,37 +421,25 @@ excelFile.addEventListener("change", async (event) => {
             { type: "array" }
         );
 
-        const sheetName = workbook.SheetNames[0];
-
-        const worksheet = workbook.Sheets[sheetName];
+        const worksheet =
+            workbook.Sheets[workbook.SheetNames[0]];
 
         const rows = XLSX.utils.sheet_to_json(
             worksheet,
             { defval: "" }
         );
 
-        // Read Excel columns
-        assemblySteps = rows
-            .map((row) => {
+        assemblySteps = rows.map((row) => ({
 
-                return {
+            number: row["S.No."],
 
-                    number: row["S.No."],
+            animationName:
+                String(row["Animationnames"] || "").trim(),
 
-                    animationName:
-                        String(row["Animationnames"] || "").trim(),
+            cameraTarget:
+                String(row["targetObjectArray"] || "").trim()
 
-                    cameraTarget:
-                        String(row["targetObjectArray"] || "").trim()
-
-                };
-
-            })
-            .filter((step) => {
-
-                return step.animationName !== "";
-
-            });
+        })).filter((step) => step.animationName !== "");
 
         if (assemblySteps.length === 0) {
 
@@ -333,6 +451,9 @@ excelFile.addEventListener("change", async (event) => {
 
         currentStepIndex = -1;
         sequenceStarted = false;
+        isStepFinished = false;
+
+        stepSnapshots = [];
 
         excelStatus.textContent =
             file.name + " | " +
@@ -350,11 +471,13 @@ excelFile.addEventListener("change", async (event) => {
 
         excelStatus.textContent =
             "Unable to read Excel file.";
+
     }
+
 });
 
 // =====================================================
-// START SEQUENCE WHEN BOTH FILES ARE READY
+// START SEQUENCE
 // =====================================================
 
 function startSequenceIfReady() {
@@ -371,7 +494,7 @@ function startSequenceIfReady() {
 }
 
 // =====================================================
-// FIND ANIMATION CLIP
+// FIND ANIMATION
 // =====================================================
 
 function findAnimation(name) {
@@ -382,11 +505,11 @@ function findAnimation(name) {
             name.trim().toLowerCase();
 
     });
+
 }
 
-
 // =====================================================
-// START ASSEMBLY STEP - CUMULATIVE ANIMATION
+// START ASSEMBLY STEP
 // =====================================================
 
 function startStep(index) {
@@ -395,19 +518,32 @@ function startStep(index) {
         return;
     }
 
-    const previousStepIndex = currentStepIndex;
+    const isGoingBackward =
+        index < currentStepIndex;
 
-    // If moving backward, remove animations after selected step
-    if (index < previousStepIndex) {
+    const isReplaying =
+        index === currentStepIndex;
 
-        for (let i = index + 1; i < stepActions.length; i++) {
+    // Stop existing actions before restoring saved state
+    mixer.stopAllAction();
 
-            if (stepActions[i]) {
-                stepActions[i].stop();
-                stepActions[i] = null;
-            }
-        }
+    activeAction = null;
+
+    // Restore state before selected step
+    if (isGoingBackward || isReplaying) {
+
+        const previousSnapshot =
+            index === 0
+                ? initialSnapshot
+                : stepSnapshots[index - 1];
+
+        protectedSnapshot =
+            previousSnapshot || initialSnapshot;
+
     }
+
+    // Restore cumulative assembly state
+    restoreModelState(protectedSnapshot);
 
     currentStepIndex = index;
 
@@ -415,13 +551,10 @@ function startStep(index) {
 
     isStepFinished = false;
 
-    // Camera target
     moveCameraToTarget(step.cameraTarget);
 
-    // Find required animation
     const clip = findAnimation(step.animationName);
 
-    // Update interface
     updateStepInterface();
 
     if (!clip) {
@@ -437,17 +570,16 @@ function startStep(index) {
         return;
     }
 
-    // Get or create a separate action for this step
-    if (!stepActions[index]) {
+    // Identify objects controlled by this animation
+    activeTrackObjectUUIDs =
+        getAnimatedObjectUUIDs(clip);
 
-        stepActions[index] =
-            mixer.clipAction(clip.clone());
-    }
+    // Create or reuse animation action
+    activeAction = mixer.clipAction(clip);
 
-    activeAction = stepActions[index];
-
-    // Replay only the current animation
     activeAction.reset();
+
+    activeAction.enabled = true;
 
     activeAction.setLoop(
         THREE.LoopOnce,
@@ -461,20 +593,30 @@ function startStep(index) {
     clipInfo.textContent =
         "Playing: " + clip.name +
         " | Duration: " +
-        clip.duration.toFixed(2) + " seconds";
+        clip.duration.toFixed(2) +
+        " seconds";
 
     updateButtons();
 }
 
 // =====================================================
-// ANIMATION FINISHED EVENT
+// ANIMATION FINISHED
 // =====================================================
 
 function handleAnimationFinished(event) {
 
     if (event.action !== activeAction) return;
 
+    // Freeze completed animation
+    activeAction.paused = true;
+
     isStepFinished = true;
+
+    // Save complete model state after this step
+    protectedSnapshot = captureModelState();
+
+    stepSnapshots[currentStepIndex] =
+        protectedSnapshot;
 
     clipInfo.textContent =
         "Step completed. Click Next to continue.";
@@ -546,7 +688,7 @@ replayButton.addEventListener("click", () => {
 });
 
 // =====================================================
-// UPDATE STEP INTERFACE
+// STEP INTERFACE
 // =====================================================
 
 function updateStepInterface() {
@@ -568,11 +710,8 @@ function updateStepInterface() {
         "Camera: " +
         (step.cameraTarget || "Model Center");
 
-    const progress =
-        (currentNumber / totalSteps) * 100;
-
     stepProgress.style.width =
-        progress + "%";
+        (currentNumber / totalSteps) * 100 + "%";
 
     updateButtons();
 }
@@ -586,29 +725,23 @@ function updateButtons() {
     previousButton.disabled =
         currentStepIndex <= 0;
 
-    // Option A:
-    // Next enabled only after animation finishes
     nextButton.disabled =
         !isStepFinished ||
         currentStepIndex >= assemblySteps.length - 1;
 
     replayButton.disabled =
-        currentStepIndex < 0 ||
-        !activeAction;
+        currentStepIndex < 0;
 }
 
 // =====================================================
-// CAMERA TARGET DUMMY
+// CAMERA TARGET
 // =====================================================
 
 function moveCameraToTarget(targetName) {
 
     if (!model || !controls) return;
 
-    let targetPosition = new THREE.Vector3();
-
-    // Default model center
-    targetPosition.copy(modelCenter);
+    const targetPosition = modelCenter.clone();
 
     if (
         targetName &&
@@ -622,9 +755,7 @@ function moveCameraToTarget(targetName) {
 
             targetObject.updateWorldMatrix(true, false);
 
-            targetObject.getWorldPosition(
-                targetPosition
-            );
+            targetObject.getWorldPosition(targetPosition);
 
         } else {
 
@@ -642,7 +773,6 @@ function moveCameraToTarget(targetName) {
 
     }
 
-    // Move camera while maintaining current viewing angle
     const offset = new THREE.Vector3();
 
     offset.subVectors(
@@ -660,7 +790,7 @@ function moveCameraToTarget(targetName) {
 }
 
 // =====================================================
-// FIT MODEL IN CAMERA
+// FIT CAMERA
 // =====================================================
 
 function fitCamera() {
@@ -682,6 +812,7 @@ function fitCamera() {
     );
 
     camera.near = Math.max(maxDimension / 1000, 0.01);
+
     camera.far = Math.max(maxDimension * 100, 1000);
 
     camera.updateProjectionMatrix();
@@ -752,6 +883,7 @@ function setCameraView(view) {
             );
 
             break;
+
     }
 
     controls.target.copy(center);
@@ -825,12 +957,20 @@ function animate() {
 
         mixer.update(delta);
 
+        // Preserve completed assembly objects
+        if (protectedSnapshot) {
+
+            restoreModelState(
+                protectedSnapshot,
+                activeTrackObjectUUIDs
+            );
+
+        }
+
     }
 
     if (controls) {
-
         controls.update();
-
     }
 
     if (renderer && scene && camera) {
@@ -838,6 +978,7 @@ function animate() {
         renderer.render(scene, camera);
 
     }
+
 }
 
 // =====================================================
@@ -845,4 +986,3 @@ function animate() {
 // =====================================================
 
 initializeViewer();
-
