@@ -524,10 +524,12 @@ function startStep(index) {
     const isReplaying =
         index === currentStepIndex;
 
-    // Stop existing actions before restoring saved state
-    mixer.stopAllAction();
+   // Stop only the currently active animation
+if (activeAction) {
+    activeAction.stop();
+}
 
-    activeAction = null;
+activeAction = null;
 
     // Restore state before selected step
     if (isGoingBackward || isReplaying) {
@@ -947,6 +949,7 @@ document.getElementById("fullscreen").addEventListener(
 // RENDER LOOP
 // =====================================================
 
+
 function animate() {
 
     requestAnimationFrame(animate);
@@ -954,20 +957,18 @@ function animate() {
     const delta = clock.getDelta();
 
     if (mixer) {
-
         mixer.update(delta);
-
-        // Preserve completed assembly objects
-        if (protectedSnapshot) {
-
-            restoreModelState(
-                protectedSnapshot,
-                activeTrackObjectUUIDs
-            );
-
-        }
-
     }
+
+    if (controls) {
+        controls.update();
+    }
+
+    if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+    }
+}
+
 
     if (controls) {
         controls.update();
